@@ -3,3 +3,5 @@ mydaq-usb.json
 *.mon
 *.pcap
 *.pcapng
+
+.venv/

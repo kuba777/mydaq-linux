@@ -4,12 +4,19 @@ Continue the experimental Linux userspace driver in https://github.com/kuba777/m
 
 Run python3 -m unittest -v from the root (11 baseline tests). Keep hardware access opt-in. The capture comparisons below were performed separately in the original workspace. They are outside the unit suite. Keep raw USB captures and startup.csv private because they can contain identifiers and unrelated traffic.
 
+## Linux hardware result
+
+Linux detected 3923:755b and check_usb.py verified the live descriptor on 3-6. With PyUSB and libusb, `.venv/bin/python experiments/probe.py --hardware` sent 0000000c0008010000000000 and received 28 bytes beginning 0000001c0018010000000002. Length and header matched the Windows capture. Power-on state for that probe run was not confirmed.
+
+The Linux DIO0 bench test requested 00, 01, 00 and returned preceding bytes 00, 00, 01. On the --hold 10 repeat, the operator measured 3.315 V HIGH on DIO0 and reported that the 10-second intervals matched expectations. No numeric LOW reading or precision timing measurement was reported.
+
+The operator reported the same HIGH voltage on DIO1 through DIO7 as on DIO0. After USB reconnection, DIO0 worked without running probe.py. Time from reconnection to first command was unmeasured. This does not establish immediate readiness or isolated pin writes.
+
 ## Next hardware check
 
-1. After a fresh power connection directly to Linux, check lsusb -d 3923:755b and python3 check_usb.py. See README.md for permissions.
-2. With PyUSB and libusb installed, run python3 experiments/probe.py --hardware on the device host. This sends only the first proprietary startup request 0000000c0008010000000000. Expect 28 bytes beginning 0000001c0018010000000002. Record actual results before claiming Linux support. No physical test of either prototype has been reported in this chat.
-3. If successful, investigate minimal initialization for digital output. Avoid blind replay of startup writes. For a deliberate bench test disconnect external loads and sources on all eight lines. python3 experiments/mydaq8.py --line 0 previews commands offline. Adding --hardware requests 00, 01, 00 with two-second intervals. It controls the whole port and can leave outputs active after interruption. Verify DIO0 against DGND with a meter. A USB reply alone cannot verify voltage.
-4. Keep AI0 as a separate milestone. Follow WINDOWS_CAPTURE.md for a dedicated analog trace. Digital input, analog acquisition, analog output and DMM protocols remain unresolved.
+1. If startup latency matters, measure time from Linux USB enumeration to the first successful digital output exchange across fresh connections without probe.py.
+2. Avoid blind replay of startup writes. For a deliberate bench test disconnect external loads and sources on all eight lines. python3 experiments/mydaq8.py --line 0 previews commands offline. Adding --hardware requests 00, 01, 00 with two-second waits by default. Use --hold 10 for slower meter readings. It controls the whole port and can leave outputs active after interruption. Verify DIO0 against DGND with a meter. A USB reply alone cannot verify voltage.
+3. Keep AI0 as a separate milestone. Follow WINDOWS_CAPTURE.md for a dedicated analog trace. Digital input, analog acquisition, analog output and DMM protocols remain unresolved.
 
 ## Windows evidence
 

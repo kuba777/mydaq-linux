@@ -1,6 +1,7 @@
 """Experimental NI myDAQ full-port output test. Offline unless --hardware is set."""
 import argparse
 import time
+import sys
 
 ACK = bytes.fromhex("0001000c0008010000000002")
 READ_PREFIX = bytes.fromhex("00010010000c0100000000020000ff")
@@ -29,7 +30,7 @@ def cycle(exchange, value):
             raise RuntimeError(f"Unexpected reply at step {index+1}: {reply.hex()}")
     return previous
 
-def test(hardware, line):
+def test(hardware, line, hold=2):
     if hardware:
         import usb.core
         import usb.util
@@ -45,24 +46,67 @@ def test(hardware, line):
                 raise IOError("Short USB write")
             return bytes(dev.read(0x81, 512, timeout=1000))
     else:
+        state = 0
         def exchange(command):
+            nonlocal state
             print("OUT", command.hex(" "))
-            return READ_PREFIX + b'\x00' if command[7] == 8 else ACK
+            if command[7] == 8:
+                return READ_PREFIX + bytes([state])
+            if command[7] == 9:
+                state = command[-1]
+            return ACK
     try:
+        start = time.monotonic()
         for value in (0, 1 << line, 0):
             previous = cycle(exchange, value)
             if hardware:
-                print(f"Requested {value:#04x}, preceding read byte {previous:#04x}")
-                time.sleep(2)
+                print(f"{time.monotonic() - start:.3f}s Requested {value:#04x}, preceding read byte {previous:#04x}", flush=True)
+                try:
+                    time.sleep(hold)
+                except KeyboardInterrupt:
+                    if value:
+                        print("Interrupted during HIGH. Requesting LOW.", flush=True)
+                        cycle(exchange, 0)
+                    raise
     finally:
         if hardware:
             usb.util.dispose_resources(dev)
+
+
+def guided(hardware, lines, hold):
+    for line in lines:
+        print(f"DIO{line}: LOW -> HIGH -> LOW ({hold}s each)")
+        if hardware:
+            answer = input(f"Black on DGND, red on DIO{line}. Enter to start, q to stop: ")
+            if answer.strip():
+                return
+        test(hardware, line, hold)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hardware", action="store_true",
                         help="May drive all eight lines. Disconnect all loads first. Outputs may persist.")
-    parser.add_argument("--line", type=int, choices=range(8), default=0,
-                        help="Pulse this line for two seconds. All other lines driven LOW.")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--lines", type=int, nargs="+", choices=range(8),
+                           help="Test each listed line with a prompt before each hardware pulse.")
+    selection.add_argument("--line", type=int, choices=range(8), default=0,
+                        help="Pulse this line. All other lines driven LOW.")
+    parser.add_argument("--hold", type=int, default=2, metavar="SECONDS",
+                        help="Seconds to wait after each request (1-60, default 2).")
     args = parser.parse_args()
-    test(args.hardware, args.line)
+    if not 1 <= args.hold <= 60:
+        parser.error("--hold must be between 1 and 60 seconds")
+    if args.hardware:
+        print("Full-port test. Disconnect all loads and sources. Outputs may persist.")
+    try:
+        if args.lines:
+            guided(args.hardware, args.lines, args.hold)
+        else:
+            test(args.hardware, args.line, args.hold)
+    except (KeyboardInterrupt, EOFError):
+        sys.exit("Stopped. Unplug USB to remove power.")
+    except Exception:
+        if args.hardware:
+            print("Test failed. Unplug USB to remove power.", file=sys.stderr)
+        raise

@@ -23,12 +23,47 @@ Connect a myDAQ and compare the report with
 `lsusb -v -d 3923:755b`. If discovery returns an empty list, check
 `lsusb` for another product ID and verify that Linux can see the USB device.
 Tests use synthetic descriptors. Endpoint types alone do not identify
-measurement commands. The next milestone is to verify the initialization
-and single-channel analog input protocol against hardware.
+measurement commands. A Linux hardware test of the first proprietary startup
+request returned 28 bytes with the expected header `0000001c0018010000000002`.
+A multimeter measured 3.315 V HIGH on DIO0 during a Linux bench test.
+The operator observed the expected 10-second intervals with `--hold 10`.
+DIO1 through DIO7 showed the same HIGH voltage. DIO0 also worked after a
+USB reconnect without running the startup probe. The delay before the first
+command was unmeasured, so immediate readiness remains unverified.
+
+The experimental writer drives all eight lines and can leave outputs active
+if interrupted.
+
+To repeat the optional startup query after the live USB check below, install
+PyUSB in a virtual environment with libusb available on the host.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install pyusb
+.venv/bin/python experiments/probe.py --hardware
+```
 
 [NI driver requirements](https://www.ni.com/en/support/documentation/supplemental/10/ni-mydaq-driver-and-software-download.html)
 describe Windows support. The probe matches the
 [listed myDAQ USB ID](https://manuals.plus/devices/usb/3923).
+
+## Guided digital output test
+
+Disconnect all loads and sources from DIO0 through DIO7. Use a meter in
+DC voltage mode with black on DGND. The writer drives the entire port.
+Move the red probe only at the prompt, then press Enter to request LOW,
+HIGH and LOW for 10 seconds each. Record the voltages. Type q to stop.
+If interrupted or on error, unplug USB because outputs may remain active.
+
+```sh
+.venv/bin/python experiments/mydaq8.py --lines 1 2 3 4 5 6 7 --hold 10 --hardware
+```
+
+For a separate cold-start check, unplug USB, put red on DIO0 and reconnect
+directly to Linux. Without running probe.py or other DAQ software, run
+`.venv/bin/python experiments/mydaq8.py --lines 0 --hold 10 --hardware`.
+Record the voltage sequence and terminal output. Omit `--hardware` from
+either command to preview the packets offline.
 
 ## Live USB check
 
