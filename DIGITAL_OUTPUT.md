@@ -11,7 +11,7 @@ referenced to DGND. Each test drove the whole port with one line selected.
 | DIO0 after USB reconnection | Worked without running the startup probe |
 | Immediate readiness | Unknown because the delay before the first command was unmeasured |
 
-The operator also confirmed DIO0 output through the Qt panel in USB mode.
+The operator also confirmed manual and automated DIO0 output through the Qt panel in USB mode.
 The voltage readings above came from the earlier command-line tests.
 
 The first DIO0 run produced the following terminal output.
@@ -46,7 +46,7 @@ with MyDAQ() as daq:
 
 ## Next steps
 
-1. Extend Qt panel testing beyond DIO0 to combined outputs and timed modes.
+1. Extend Qt panel testing beyond DIO0 to combined outputs and record each pattern separately.
 2. Investigate digital input with external signals.
 3. Capture and decode AI0 separately.
 4. Investigate analog output and the multimeter.
