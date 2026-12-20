@@ -65,3 +65,14 @@ class PanelTests(unittest.TestCase):
             self.ready()
             self.assertFalse(p.timer.isActive())
             self.assertEqual(p.value, 0)
+
+    def test_theme_and_step_controls(self):
+        from PySide6.QtWidgets import QPushButton
+        p = self.panel
+        p.theme_button.click()
+        self.assertEqual(p.theme_button.text(), "Dark theme")
+        buttons = {b.accessibleName(): b for b in p.findChildren(QPushButton)}
+        buttons["Increase Interval"].click()
+        buttons["Increase Pulse channel"].click()
+        self.assertEqual((p.interval.value(), p.line.value()), (1100, 1))
+        self.assertEqual(p.value, 0)

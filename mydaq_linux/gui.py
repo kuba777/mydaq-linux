@@ -2,7 +2,7 @@
 import argparse
 from queue import Queue
 
-from PySide6.QtCore import QThread, QTimer, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QSpinBox, QVBoxLayout, QWidget,
@@ -30,22 +30,49 @@ class Writer(QThread):
             self.failed.emit(str(error))
 
 
+def stepper(layout, label, spin):
+    spin.setAccessibleName(label)
+    spin.setButtonSymbols(QSpinBox.NoButtons)
+    group = QVBoxLayout()
+    layout.addLayout(group)
+    group.addWidget(QLabel(label))
+    row = QHBoxLayout()
+    group.addLayout(row)
+    row.setSpacing(3)
+    for symbol, action, name in [("−", spin.stepDown, "Decrease"),
+                                 ("+", spin.stepUp, "Increase")]:
+        button = QPushButton(symbol)
+        button.setAccessibleName(f"{name} {label}")
+        button.setFixedWidth(36)
+        button.clicked.connect(action)
+        row.addWidget(button)
+        if symbol == "−":
+            row.addWidget(spin)
+
+
 class Panel(QWidget):
     def __init__(self, hardware=False):
         super().__init__()
         self.setWindowTitle("myDAQ Linux • Digital output")
-        self.setMinimumWidth(840)
-        self.setStyleSheet("""
+        self.setMinimumWidth(880)
+        self.theme = """
             QWidget { background: #141d29; color: #e0ebf4; font-size: 15px; }
             QLabel#title { font-size: 26px; font-weight: bold; }
             QPushButton, QLineEdit, QSpinBox { background: #243445; padding: 11px;
                 border-radius: 6px; border: 1px solid #405367; }
+            QPushButton[high] { padding: 8px; }
             QPushButton:hover { border-color: #75daed; }
             QPushButton[high="true"] { background: #60e3ac; color: #112d2b; }
             QLineEdit { color: #89e8ff; font: bold 20px monospace; }
             QPushButton#stop { background: #b33244; font-weight: bold; }
             QPushButton:disabled { color: #8695a3; }
-        """)
+            QLabel#section { color: #89e8ff; border-top: 1px solid #405367;
+                padding-top: 14px; font-weight: bold; }
+            QLabel#badge { color: #89e8ff; font-weight: bold; }
+            QLabel#badge[ack="true"] { color: #60e3ac; }
+            QPushButton#stop { color: white; }
+        """
+        self.setStyleSheet(self.theme)
         self.value = 0
         self.busy = False
         self.stopping = False
@@ -61,7 +88,14 @@ class Panel(QWidget):
         title = QLabel("Digital output")
         title.setObjectName("title")
         header.addWidget(title, 1)
-        header.addWidget(QLabel("USB  •  FULL PORT" if hardware else "SIMULATION  •  OFFLINE"))
+        self.badge = QLabel("USB • Opening" if hardware else "Simulation • Offline")
+        self.badge.setObjectName("badge")
+        header.addWidget(self.badge)
+        self.theme_button = QPushButton("Light theme")
+        self.theme_button.setCheckable(True)
+        self.theme_button.toggled.connect(self.change_theme)
+        header.addSpacing(14)
+        header.addWidget(self.theme_button)
         layout.addLayout(header)
         layout.addWidget(QLabel("Requested outputs   /   All eight lines change as one port"))
         self.controls = QWidget()
@@ -74,7 +108,7 @@ class Panel(QWidget):
         self.bits = {}
         for n in reversed(range(8)):
             button = QPushButton(f"DIO{n}")
-            button.setMinimumWidth(88)
+            button.setMinimumWidth(96)
             button.clicked.connect(lambda _, i=n: self.send(self.value ^ (1 << i)))
             bits.addWidget(button)
             self.bits[n] = button
@@ -102,6 +136,9 @@ class Panel(QWidget):
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.advance)
+        section = QLabel("Automated output")
+        section.setObjectName("section")
+        body.addWidget(section)
         timing = QHBoxLayout()
         body.addLayout(timing)
         self.interval = QSpinBox()
@@ -109,15 +146,15 @@ class Panel(QWidget):
         self.interval.setValue(1000)
         self.interval.setSuffix(" ms")
         self.interval.setSingleStep(100)
-        timing.addWidget(self.interval)
+        stepper(timing, "Interval", self.interval)
         self.line = QSpinBox()
         self.line.setRange(0, 7)
         self.line.setPrefix("DIO")
-        timing.addWidget(self.line)
+        stepper(timing, "Pulse channel", self.line)
         for name in ("Pulse", "Counter", "Running light"):
             button = QPushButton(name)
             button.clicked.connect(lambda _, mode=name: self.start_pattern(mode))
-            timing.addWidget(button)
+            timing.addWidget(button, 1, Qt.AlignBottom)
         self.status = QLabel("Opening…")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -127,6 +164,24 @@ class Panel(QWidget):
         layout.addWidget(self.stop)
         self.writer.start()
         self.send(0)
+
+    def change_theme(self, light):
+        style = self.theme
+        if light:
+            for dark, pale in [("#141d29", "#f4f7fb"), ("#e0ebf4", "#132539"),
+                               ("#243445", "#ffffff"), ("#405367", "#abbcca"),
+                               ("#89e8ff", "#006280"), ("#75daed", "#006280"),
+                               ("color: #60e3ac", "color: #00633c")]:
+                style = style.replace(dark, pale)
+        self.setStyleSheet(style)
+        self.theme_button.setText("Dark theme" if light else "Light theme")
+
+    def usb_status(self, text, acknowledged=False):
+        if self.writer.hardware:
+            self.badge.setText(text)
+            self.badge.setProperty("ack", acknowledged)
+            self.badge.style().unpolish(self.badge)
+            self.badge.style().polish(self.badge)
 
     def start_pattern(self, mode):
         self.mode = mode
@@ -171,6 +226,7 @@ class Panel(QWidget):
         if self.closing:
             return
         self.busy = False
+        self.usb_status("● USB • Write acknowledged", True)
         self.value = value
         if self.stopping:
             self.stopping = False
@@ -179,7 +235,7 @@ class Panel(QWidget):
                 return
         for n, button in self.bits.items():
             high = bool(value & (1 << n))
-            button.setText(f"DIO{n}\n\n{'HIGH' if high else 'LOW'}")
+            button.setText(f"DIO{n}\n\n{'● HIGH' if high else '○ LOW'}")
             button.setProperty("high", high)
             button.style().unpolish(button)
             button.style().polish(button)
@@ -203,6 +259,7 @@ class Panel(QWidget):
         self.cancel_pattern()
         self.controls.setEnabled(False)
         self.stop.setEnabled(False)
+        self.usb_status("USB • Error")
         self.closing = False
         self.status.setText(f"Output unknown. Unplug USB to remove power. {message}")
 
