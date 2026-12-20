@@ -12,6 +12,8 @@ The Linux DIO0 bench test requested 00, 01, 00 and returned preceding bytes 00, 
 
 The operator reported the same HIGH voltage on DIO1 through DIO7 as on DIO0. After USB reconnection, DIO0 worked without running probe.py. Time from reconnection to first command was unmeasured. This does not establish immediate readiness or isolated pin writes.
 
+The operator confirmed DIO0 output through the Qt panel in USB mode. GUI checks on DIO1–DIO7, combined outputs and individual timed modes remain unconfirmed.
+
 ## Next hardware check
 
 1. If startup latency matters, measure time from Linux USB enumeration to the first successful digital output exchange across fresh connections without probe.py.
