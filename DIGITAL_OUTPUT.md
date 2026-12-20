@@ -27,9 +27,9 @@ See the [guided test](README.md#guided-digital-output-test) for reproduction
 instructions. All eight lines can be driven and outputs may persist after
 interruption.
 
-## Proposed Python API
+## Python API
 
-This example describes a future interface.
+This example runs in simulation by default.
 
 ```python
 from mydaq_linux import MyDAQ
@@ -43,7 +43,7 @@ with MyDAQ() as daq:
 
 ## Next steps
 
-1. Package the verified full-port digital output protocol.
+1. Bench-test the packaged driver and Qt panel, including combined outputs.
 2. Investigate digital input with external signals.
 3. Capture and decode AI0 separately.
 4. Investigate analog output and the multimeter.

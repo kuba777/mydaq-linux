@@ -1,9 +1,55 @@
 # NI myDAQ for Linux
 
-Experimental userspace driver project. The first milestone is read-only USB
-discovery. It reads cached Linux sysfs descriptors without claiming interfaces
-or sending device commands. Analog input, output, digital I/O and multimeter
-functions remain unimplemented.
+The experimental Python package and Qt panel support full-port digital
+output. See [bench results](DIGITAL_OUTPUT.md) for what has been measured.
+Digital input, analog I/O and multimeter functions remain unresolved.
+
+## Desktop panel
+
+From the repository root, create a project environment if needed and install
+the optional desktop and USB dependencies.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[gui,usb]'
+.venv/bin/mydaq-panel
+```
+
+The default is offline simulation. Click DIO buttons or edit a number and
+press Enter. Pulse holds the selected line HIGH then restores the previous
+byte. Counter cycles through 0–255. Running light cycles from DIO0 to DIO7.
+Intervals are approximate and start after each successful write.
+
+For USB, install libusb on the host and check permissions below. Disconnect
+all loads and sources. Run `.venv/bin/mydaq-panel --hardware` and confirm
+to request LOW on all lines. Indicators show requested values only.
+STOP cancels timers and requests zero after any pending write. Closing
+also attempts to clear the port. If communication fails, outputs may
+persist. Unplug USB to remove power.
+
+## Python API
+
+```python
+from mydaq_linux import MyDAQ
+
+with MyDAQ() as device:  # Simulation. Use MyDAQ(hardware=True) for USB.
+    device.write_port(0)
+    device.set_line(0, True)
+    device.toggle_line(3)
+    device.pulse(7, 0.5)
+    print(device.output_state)
+    device.clear()
+```
+
+Use one owner per device. The initial software value is zero. Each line
+operation writes the complete cached byte, including other lines. The API
+does not measure pin voltage. Run `.venv/bin/python -m unittest -v` for
+the offline suite including Qt tests.
+
+## Read-only discovery
+
+The standalone `mydaq.py` reads cached sysfs descriptors without claiming
+interfaces or sending commands.
 
 Run with Python 3.8+ on Linux. No packages or root access required on systems
 with readable USB sysfs entries.

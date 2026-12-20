@@ -5,3 +5,4 @@ mydaq-usb.json
 *.pcapng
 
 .venv/
+*.egg-info/

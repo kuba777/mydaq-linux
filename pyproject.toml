@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mydaq-linux"
+version = "0.1.0"
+description = "Experimental NI myDAQ digital output for Linux"
+requires-python = ">=3.8"
+
+[project.optional-dependencies]
+usb = ["pyusb>=1.2"]
+gui = ["PySide6-Essentials>=6.5"]
+
+[project.gui-scripts]
+mydaq-panel = "mydaq_linux.gui:main"
+
+[tool.setuptools]
+packages = ["mydaq_linux"]
