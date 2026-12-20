@@ -47,3 +47,21 @@ class PanelTests(unittest.TestCase):
         p.stop.click()
         self.ready()
         self.assertEqual(p.value, 0)
+
+    def test_patterns(self):
+        p = self.panel
+        p.line.setValue(3)
+        for mode, first, second in [("Pulse", 8, 0), ("Counter", 0, 1),
+                                    ("Running light", 1, 2)]:
+            p.start_pattern(mode)
+            self.ready()
+            self.assertEqual(p.value, first)
+            self.assertTrue(p.timer.isActive())
+            p.timer.stop()
+            p.advance()
+            self.ready()
+            self.assertEqual(p.value, second)
+            p.stop.click()
+            self.ready()
+            self.assertFalse(p.timer.isActive())
+            self.assertEqual(p.value, 0)
