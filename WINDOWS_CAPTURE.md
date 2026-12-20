@@ -27,5 +27,29 @@ a single address but cannot verify device identity or address reuse.
 It never replays requests. See https://desowin.org/usbpcap/captureformat.html
 for the Windows capture format.
 
-For further analysis, upload only the filtered `mydaq-ai0.pcap` in the chat
+For further analysis, keep captures private and share reviewed counts
 along with the voltage range and acquisition mode.
+
+## Separate digital input experiment
+
+Keep raw and filtered captures private. The earlier Writer read tracked
+the preceding output. That observation alone cannot establish input support.
+
+1. With no external wiring and the digital writer closed, use the same
+   USBPcap hub and device filtering procedure above. Open the Windows
+   digital reader only. Record the selected lines and sample settings.
+2. Capture two equal windows of about five seconds each, one idle and
+   one reading. Record start and stop times. Export each time range for
+   just the myDAQ as classic pcap, excluding enumeration and startup.
+3. Compare the command counts locally from the project root.
+
+   ```sh
+   .venv/bin/python digital_trace.py idle.pcap
+   .venv/bin/python digital_trace.py reading.pcap
+   ```
+
+An idle window may have no OUT submissions. Look for signatures that repeat
+during reading. The report assumes one framed request per submission on
+endpoint 0x03. It counts requests, not successful replies. Unknown framing
+is grouped as unclassified. Review the counts before sharing. Do not replay
+new commands. A later controlled input change is needed to verify bit mapping.

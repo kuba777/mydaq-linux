@@ -27,3 +27,16 @@ class TraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize(BytesIO(raw), out)
             self.assertEqual(out.getvalue(), "")
+
+
+class DigitalTraceTests(unittest.TestCase):
+    def test_out_signatures(self):
+        from digital_trace import signatures
+        command = bytes.fromhex("0001000c0008010805300001")
+        payload = struct.pack("<HQIHBHHBBI", 27, 1, 0, 9, 0, 3, 12, 3, 3, 12) + command
+        out = struct.pack("<IIII", 1, 0, len(payload), len(payload)) + payload
+        self.assertEqual(signatures(BytesIO(GLOBAL + packet() + out * 2)),
+                         {"0108 05300001": 2})
+        for raw in (GLOBAL + packet(), GLOBAL + out + packet(13)):
+            with self.assertRaises(ValueError):
+                signatures(BytesIO(raw))
