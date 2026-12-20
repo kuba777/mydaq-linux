@@ -47,6 +47,6 @@ with MyDAQ() as daq:
 ## Next steps
 
 1. Extend Qt panel testing beyond DIO0 to combined outputs and record each pattern separately.
-2. Investigate digital input with external signals.
+2. Follow the [digital input milestone](DIGITAL_INPUT.md) to verify external signals.
 3. Capture and decode AI0 separately.
 4. Investigate analog output and the multimeter.

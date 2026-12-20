@@ -3,6 +3,7 @@
 The experimental Python package and Qt panel support full-port digital
 output. See [bench results](DIGITAL_OUTPUT.md) for what has been measured.
 Digital input, analog I/O and multimeter functions remain unresolved.
+See the [digital input milestone](DIGITAL_INPUT.md) for the next experiment and verification criteria.
 
 ## Desktop panel
 
